@@ -19,7 +19,13 @@
   button:active{filter:brightness(.92);}
   .result{margin:12px 0;font-weight:bold;color:#1677ff;font-size:17px;line-height:1.55;}
   .result .formula{color:#555;font-weight:normal;font-size:15px;margin-top:4px;}
-  .queue-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;}
+  .queue-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:flex-start;}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .lbl{font-size:14px;font-weight:bold;line-height:18px;height:18px;color:#666;}
+  .lbl.a{color:#c49000;}
+  .lbl.b{color:#1c7ed6;}
+  .lbl.s{color:#12b886;}
+  .lbl.e{color:#9c36b5;}
   .item{width:56px;height:56px;line-height:56px;text-align:center;border-radius:50%;background:#eee;font-size:15px;flex:none;}
   .item.xiaoming{background:#ffd43b;font-weight:bold;}
   .item.gang{background:#4dabf7;color:#fff;font-weight:bold;}
@@ -210,10 +216,11 @@ function setResult(main, formula, tone) {
 }
 
 // 生成要显示的圆圈序列（长列表自动折叠，但保留所有被标记的位置）
-function buildItems(start, end, marks) {
+function buildItems(start, end, marks, labels) {
+  labels = labels || {};
   const range = (from, to) => {
     const out = [];
-    for (let i = from; i <= to; i++) out.push({ name: i, mark: marks[i] || '' });
+    for (let i = from; i <= to; i++) out.push({ name: i, mark: marks[i] || '', label: labels[i] || '' });
     return out;
   };
 
@@ -234,8 +241,8 @@ function buildItems(start, end, marks) {
   const out = [];
   let prev = null;
   for (const i of sorted) {
-    if (prev !== null && i - prev > 1) out.push({ name: '…', mark: 'more' });
-    out.push({ name: i, mark: marks[i] || '' });
+    if (prev !== null && i - prev > 1) out.push({ name: '…', mark: 'more', label: '' });
+    out.push({ name: i, mark: marks[i] || '', label: labels[i] || '' });
     prev = i;
   }
   return out;
@@ -245,10 +252,29 @@ function drawItems(items) {
   const box = document.getElementById('box');
   box.innerHTML = '';
   items.forEach(it => {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+
     const d = document.createElement('div');
     d.className = 'item' + (it.mark ? ' ' + it.mark : '');
     d.textContent = it.name;
-    box.appendChild(d);
+    cell.appendChild(d);
+
+    // 圆圈下方标注 A / B（或 起 / 终）
+    const lab = document.createElement('div');
+    if (it.label) {
+      const tone = it.mark === 'xiaoming' ? 'a'
+        : it.mark === 'gang' ? 'b'
+        : it.mark === 'start' ? 's'
+        : it.mark === 'end' ? 'e' : '';
+      lab.className = 'lbl' + (tone ? ' ' + tone : '');
+      lab.textContent = it.label;
+    } else {
+      lab.className = 'lbl';
+    }
+    cell.appendChild(lab);
+
+    box.appendChild(cell);
   });
 }
 
@@ -276,7 +302,7 @@ function calcMiddle() {
     `A 在第 ${a} 位，B 在第 ${b} 位，中间一共有 ${gap} 人`,
     `中间人数 = 大位置 − 小位置 − 1 = ${hi} − ${lo} − 1 = ${gap}`
   );
-  drawItems(buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang')));
+  drawItems(buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'), { [a]: 'A', [b]: 'B' }));
 }
 
 // 排队：从前第几 + 从后第几，求总人数
@@ -291,7 +317,7 @@ function calcTotalAB() {
     `从前面数第 ${f}，从后面数第 ${ba}，队伍一共有 ${total} 人`,
     `总人数 = ${f} + ${ba} − 1 = ${total}（“自己”被数了两次，要减 1）`
   );
-  drawItems(buildItems(1, total, { [f]: 'xiaoming' }));
+  drawItems(buildItems(1, total, { [f]: 'xiaoming' }, { [f]: 'A' }));
 }
 
 // 排队：前面几人 + 后面几人
@@ -308,7 +334,7 @@ function calcTotalAround() {
   );
   const marks = { [pre + 1]: 'xiaoming' };
   for (let i = 1; i <= total; i++) if (i !== pre + 1) marks[i] = 'between';
-  drawItems(buildItems(1, total, marks));
+  drawItems(buildItems(1, total, marks, { [pre + 1]: 'A' }));
 }
 
 // 读书：从第几页读到第几页
@@ -323,7 +349,7 @@ function calcRead() {
     `从第 ${s} 页读到第 ${e} 页，一共读了 ${cnt} 页`,
     `页数 = ${e} − ${s} + 1 = ${cnt}（两头的页都要算）`
   );
-  drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end')));
+  drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
 
 // 台阶：从第几级走到第几级
@@ -339,7 +365,7 @@ function calcStep() {
     `从第 ${s} 级到第 ${e} 级，经过的台阶编号一共 ${cnt} 个`,
     `编号个数 = ${e} − ${s} + 1 = ${cnt}（含两端）；实际要走 ${steps} 步 = ${e} − ${s}`
   );
-  drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end')));
+  drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
 
 // 楼层：两楼中间隔几层
@@ -355,7 +381,7 @@ function calcFloor() {
     `${lo} 楼到 ${hi} 楼，中间隔 ${mid} 层楼`,
     `中间楼层 = ${hi} − ${lo} − 1 = ${mid}；从 ${lo} 楼到 ${hi} 楼要走 ${hi - lo} 层楼梯`
   );
-  drawItems(buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang')));
+  drawItems(buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'), { [f1]: 'A', [f2]: 'B' }));
 }
 
 // 车厢：从第几节走到第几节
@@ -370,7 +396,7 @@ function calcCarriage() {
     `从第 ${s} 节走到第 ${e} 节，一共经过 ${cnt} 节车厢`,
     `节数 = ${e} − ${s} + 1 = ${cnt}`
   );
-  drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end')));
+  drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
 
 // 排队：A 前序 + B 后序 + 中间隔 k 人（两种情况）
@@ -403,7 +429,7 @@ function calcTwoSideGap() {
   marks[m] = 'xiaoming';
   marks[m + k + 1] = 'gang';
   for (let i = m + 1; i < m + k + 1; i++) marks[i] = 'between';
-  drawItems(buildItems(1, case1, marks));
+  drawItems(buildItems(1, case1, marks, { [m]: 'A', [m + k + 1]: 'B' }));
 }
 
 // 自由模式：自定义名字与位次
@@ -421,7 +447,7 @@ function calcFree() {
     `${n1} 在第 ${p1} 位，${n2} 在第 ${p2} 位，两人中间相隔 ${gap} 人`,
     `中间人数 = ${hi} − ${lo} − 1 = ${gap}`
   );
-  const items = buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'));
+  const items = buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'), { [p1]: 'A', [p2]: 'B' });
   // 圆圈里直接显示自定义名字
   items.forEach(it => {
     if (it.name === p1) it.name = n1;
@@ -468,26 +494,26 @@ function makeQuestion() {
   const n1 = pickName();
   const n2 = pickName(n1);
   const type = rnd(1, 9);
-  let q, ans, formula, marks, endPos, unit;
+  let q, ans, formula, marks, labels, endPos, unit;
 
   if (type === 1) {
     const a = rnd(1, 7), b = a + rnd(1, 7);
     q = `${n1}和${n2}排队，${n1}排第${a}个，${n2}排第${b}个。${n1}和${n2}中间有几个人？`;
     ans = b - a - 1; unit = '人';
     formula = `${b} − ${a} − 1 = ${ans}（人）`;
-    marks = marksBetween(a, b, 'xiaoming', 'gang'); endPos = b;
+    marks = marksBetween(a, b, 'xiaoming', 'gang'); labels = { [a]: 'A', [b]: 'B' }; endPos = b;
   } else if (type === 2) {
     const f = rnd(2, 9), ba = rnd(2, 9);
     q = `小朋友们排队，${n1}从前面数是第${f}个，从后面数是第${ba}个。这一队一共有多少人？`;
     ans = f + ba - 1; unit = '人';
     formula = `${f} + ${ba} − 1 = ${ans}（人，“自己”数了两次要减 1）`;
-    marks = { [f]: 'xiaoming' }; endPos = ans;
+    marks = { [f]: 'xiaoming' }; labels = { [f]: 'A' }; endPos = ans;
   } else if (type === 3) {
     const pre = rnd(1, 8), post = rnd(1, 8);
     q = `${n1}排队，他前面有${pre}人，后面有${post}人。这一队一共有多少人？`;
     ans = pre + post + 1; unit = '人';
     formula = `${pre} + 1 + ${post} = ${ans}（人，别忘了加自己）`;
-    marks = { [pre + 1]: 'xiaoming' };
+    marks = { [pre + 1]: 'xiaoming' }; labels = { [pre + 1]: 'A' };
     for (let i = 1; i <= ans; i++) if (i !== pre + 1) marks[i] = 'between';
     endPos = ans;
   } else if (type === 4) {
@@ -495,36 +521,36 @@ function makeQuestion() {
     q = `${n1}读书，从第${s}页读到第${e}页。他一共读了多少页？`;
     ans = e - s + 1; unit = '页';
     formula = `${e} − ${s} + 1 = ${ans}（页，两头的页都要算）`;
-    marks = marksBetween(s, e, 'start', 'end'); endPos = e;
+    marks = marksBetween(s, e, 'start', 'end'); labels = { [s]: '起', [e]: '终' }; endPos = e;
   } else if (type === 5) {
     const s = rnd(1, 10), e = s + rnd(1, 8);
     q = `${n1}上楼，从第${s}级台阶走到第${e}级台阶。他一共要走多少步？`;
     ans = e - s; unit = '步';
     formula = `${e} − ${s} = ${ans}（步，走的是“间隔”，不是台阶编号个数）`;
-    marks = marksBetween(s, e, 'start', 'end'); endPos = e;
+    marks = marksBetween(s, e, 'start', 'end'); labels = { [s]: '起', [e]: '终' }; endPos = e;
   } else if (type === 6) {
     const lo = rnd(1, 8), hi = lo + rnd(1, 8);
     q = `${n1}家住${lo}楼，${n2}家住${hi}楼。他们两家中间隔了几层楼？`;
     ans = hi - lo - 1; unit = '层';
     formula = `${hi} − ${lo} − 1 = ${ans}（层）`;
-    marks = marksBetween(lo, hi, 'xiaoming', 'gang'); endPos = hi;
+    marks = marksBetween(lo, hi, 'xiaoming', 'gang'); labels = { [lo]: 'A', [hi]: 'B' }; endPos = hi;
   } else if (type === 7) {
     const s = rnd(1, 8), e = s + rnd(1, 6);
     q = `${n1}坐火车，从第${s}节车厢走到第${e}节车厢。他一共经过了几节车厢？`;
     ans = e - s + 1; unit = '节';
     formula = `${e} − ${s} + 1 = ${ans}（节）`;
-    marks = marksBetween(s, e, 'start', 'end'); endPos = e;
+    marks = marksBetween(s, e, 'start', 'end'); labels = { [s]: '起', [e]: '终' }; endPos = e;
   } else {
     const m = rnd(2, 8), n = rnd(2, 8), k = rnd(0, 3);
     q = `排队时，${n1}从前面数是第${m}个，${n2}从后面数是第${n}个，两人中间隔着${k}个人。这一队一共有多少人？`;
     ans = m + k + n; unit = '人';
     formula = `${m} + ${k} + ${n} = ${ans}（人）`;
-    marks = { [m]: 'xiaoming', [m + k + 1]: 'gang' };
+    marks = { [m]: 'xiaoming', [m + k + 1]: 'gang' }; labels = { [m]: 'A', [m + k + 1]: 'B' };
     for (let i = m + 1; i < m + k + 1; i++) marks[i] = 'between';
     endPos = ans;
   }
 
-  return { q, ans, unit, formula, marks, endPos };
+  return { q, ans, unit, formula, marks, labels, endPos };
 }
 
 function updateScore() {
@@ -542,7 +568,7 @@ function newPractice() {
 }
 
 function showPracticeDiagram() {
-  drawItems(buildItems(1, prac.endPos, prac.marks));
+  drawItems(buildItems(1, prac.endPos, prac.marks, prac.labels));
 }
 
 function checkPractice() {
