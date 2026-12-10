@@ -19,6 +19,8 @@
   button:active{filter:brightness(.92);}
   .result{margin:12px 0;font-weight:bold;color:#1677ff;font-size:17px;line-height:1.55;}
   .result .formula{color:#555;font-weight:normal;font-size:15px;margin-top:4px;}
+  .q-stem{font-size:17px;line-height:1.65;color:#333;margin:4px 0 10px;}
+  .q-stem:empty{display:none;}
   .q-cap{font-size:15px;font-weight:bold;color:#495057;margin:16px 0 -4px;}
   .q-cap:empty{display:none;}
   .queue-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:flex-start;}
@@ -154,6 +156,7 @@
   <div class="q-score" id="qScore"></div>
 </div>
 
+<div class="q-stem" id="qStem"></div>
 <div class="result" id="result"></div>
 <div class="q-cap" id="cap1"></div>
 <div class="queue-box" id="box"></div>
@@ -209,7 +212,8 @@ const isInt = v => Number.isInteger(v);
 const isPos = v => isInt(v) && v >= 1;
 const isNonNeg = v => isInt(v) && v >= 0;
 
-function setResult(main, formula, tone) {
+function setResult(main, formula, tone, stem) {
+  document.getElementById('qStem').textContent = stem || '';
   const box = document.getElementById('result');
   box.className = 'result' + (tone ? ' ' + tone : '');
   box.innerHTML = '';
@@ -325,7 +329,9 @@ function calcMiddle() {
   const gap = hi - lo - 1;
   setResult(
     `A 在第 ${a} 位，B 在第 ${b} 位，中间一共有 ${gap} 人`,
-    `中间人数 = 大位置 − 小位置 − 1 = ${hi} − ${lo} − 1 = ${gap}`
+    `中间人数 = 大位置 − 小位置 − 1 = ${hi} − ${lo} − 1 = ${gap}`,
+    '',
+    `排队时，A 站在第 ${a} 位，B 站在第 ${b} 位。A 和 B 中间有几个人？`
   );
   drawItems(buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'), { [a]: 'A', [b]: 'B' }));
 }
@@ -340,7 +346,9 @@ function calcTotalAB() {
   const total = f + ba - 1;
   setResult(
     `从前面数第 ${f}，从后面数第 ${ba}，队伍一共有 ${total} 人`,
-    `总人数 = ${f} + ${ba} − 1 = ${total}（“自己”被数了两次，要减 1）`
+    `总人数 = ${f} + ${ba} − 1 = ${total}（“自己”被数了两次，要减 1）`,
+    '',
+    `排队时，小明从前面数排第 ${f} 个，从后面数排第 ${ba} 个。这一队一共有多少人？`
   );
   drawItems(buildItems(1, total, { [f]: 'xiaoming' }, { [f]: 'A' }));
 }
@@ -355,7 +363,9 @@ function calcTotalAround() {
   const total = pre + post + 1;
   setResult(
     `前面 ${pre} 人，后面 ${post} 人，队伍一共有 ${total} 人`,
-    `总人数 = ${pre} + 1（自己） + ${post} = ${total}`
+    `总人数 = ${pre} + 1（自己） + ${post} = ${total}`,
+    '',
+    `排队时，小明前面有 ${pre} 人，后面有 ${post} 人。这一队一共有多少人？`
   );
   const marks = { [pre + 1]: 'xiaoming' };
   for (let i = 1; i <= total; i++) if (i !== pre + 1) marks[i] = 'between';
@@ -372,7 +382,9 @@ function calcRead() {
   const cnt = e - s + 1;
   setResult(
     `从第 ${s} 页读到第 ${e} 页，一共读了 ${cnt} 页`,
-    `页数 = ${e} − ${s} + 1 = ${cnt}（两头的页都要算）`
+    `页数 = ${e} − ${s} + 1 = ${cnt}（两头的页都要算）`,
+    '',
+    `小明读书，从第 ${s} 页读到第 ${e} 页。他一共读了多少页？`
   );
   drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
@@ -388,7 +400,9 @@ function calcStep() {
   const steps = e - s;
   setResult(
     `从第 ${s} 级到第 ${e} 级，经过的台阶编号一共 ${cnt} 个`,
-    `编号个数 = ${e} − ${s} + 1 = ${cnt}（含两端）；实际要走 ${steps} 步 = ${e} − ${s}`
+    `编号个数 = ${e} − ${s} + 1 = ${cnt}（含两端）；实际要走 ${steps} 步 = ${e} − ${s}`,
+    '',
+    `小明上楼，从第 ${s} 级台阶走到第 ${e} 级台阶。他一共要走多少步？`
   );
   drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
@@ -404,7 +418,9 @@ function calcFloor() {
   const mid = hi - lo - 1;
   setResult(
     `${lo} 楼到 ${hi} 楼，中间隔 ${mid} 层楼`,
-    `中间楼层 = ${hi} − ${lo} − 1 = ${mid}；从 ${lo} 楼到 ${hi} 楼要走 ${hi - lo} 层楼梯`
+    `中间楼层 = ${hi} − ${lo} − 1 = ${mid}；从 ${lo} 楼到 ${hi} 楼要走 ${hi - lo} 层楼梯`,
+    '',
+    `小明家住 ${lo} 楼，小刚家住 ${hi} 楼。他们两家中间隔了几层楼？`
   );
   drawItems(buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'), { [f1]: 'A', [f2]: 'B' }));
 }
@@ -419,7 +435,9 @@ function calcCarriage() {
   const cnt = e - s + 1;
   setResult(
     `从第 ${s} 节走到第 ${e} 节，一共经过 ${cnt} 节车厢`,
-    `节数 = ${e} − ${s} + 1 = ${cnt}`
+    `节数 = ${e} − ${s} + 1 = ${cnt}`,
+    '',
+    `小明坐火车，从第 ${s} 节车厢走到第 ${e} 节车厢。他一共经过了几节车厢？`
   );
   drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
@@ -445,7 +463,9 @@ function calcTwoSideGap() {
   if (case2Ok) {
     setResult(
       `两种排法都成立：① A 在 B 前面一共 ${total1} 人；② B 在 A 前面一共 ${total2} 人`,
-      `① ${m} + ${k} + ${n} = ${total1}　② ${m} + ${n} − ${k} − 2 = ${total2}`
+      `① ${m} + ${k} + ${n} = ${total1}　② ${m} + ${n} − ${k} − 2 = ${total2}`,
+      '',
+      `排队时，A 从前面数排第 ${m} 个，B 从后面数排第 ${n} 个，` + (k > 0 ? `两人中间隔着 ${k} 个人` : '两人紧挨着，中间没有人') + `。这一队一共有多少人？`
     );
     const bPos = m - k - 1;
     const marks2 = { [bPos]: 'gang', [m]: 'xiaoming' };
@@ -458,7 +478,9 @@ function calcTwoSideGap() {
       : `B 从后面数第 ${n} 位，后面只有 ${n - 1} 人，排到 A 前面就装不下了`;
     setResult(
       `只有一种排法：A 在 B 前面，一共 ${total1} 人`,
-      `${m} + ${k} + ${n} = ${total1}（${reason}）`
+      `${m} + ${k} + ${n} = ${total1}（${reason}）`,
+      '',
+      `排队时，A 从前面数排第 ${m} 个，B 从后面数排第 ${n} 个，` + (k > 0 ? `两人中间隔着 ${k} 个人` : '两人紧挨着，中间没有人') + `。这一队一共有多少人？`
     );
     drawTwo(`A 在 B 前面：一共 ${total1} 人`, items1, '', []);
   }
@@ -477,7 +499,9 @@ function calcFree() {
   const gap = hi - lo - 1;
   setResult(
     `${n1} 在第 ${p1} 位，${n2} 在第 ${p2} 位，两人中间相隔 ${gap} 人`,
-    `中间人数 = ${hi} − ${lo} − 1 = ${gap}`
+    `中间人数 = ${hi} − ${lo} − 1 = ${gap}`,
+    '',
+    `排队时，${n1} 站在第 ${p1} 位，${n2} 站在第 ${p2} 位。两人中间相隔几人？`
   );
   const items = buildItems(1, hi, marksBetween(lo, hi, 'xiaoming', 'gang'), { [p1]: 'A', [p2]: 'B' });
   // 圆圈里直接显示自定义名字
