@@ -76,7 +76,7 @@
   <label><input type="radio" name="type" value="step">台阶：从第几级走到第几级</label>
   <label><input type="radio" name="type" value="floor">楼层：两楼中间隔几层</label>
   <label><input type="radio" name="type" value="carriage">车厢：从第几节走到第几节</label>
-  <label><input type="radio" name="type" value="twoSideGap">排队：A前序、B后序+中间间隔</label>
+  <label><input type="radio" name="type" value="twoSideGap">排队：A前第几、B后第几、中间隔几人</label>
   <label><input type="radio" name="type" value="freeMode">自由模式：自定义名字和位次</label>
 </div>
 
@@ -123,9 +123,9 @@
 </div>
 
 <div id="panel-twoSideGap" class="input-row" style="display:none;">
-  <span>A前面数第 <input class="inp" id="mVal" type="number" min="1" value="4"></span>
-  <span>B后面数第 <input class="inp" id="nVal" type="number" min="1" value="3"></span>
-  <span>两人中间隔 <input class="inp" id="kVal" type="number" min="0" value="2"> 人</span>
+  <span>A前面数第 <input class="inp" id="mVal" type="number" min="1" value="3"></span>
+  <span>B后面数第 <input class="inp" id="nVal" type="number" min="1" value="5"></span>
+  <span>两人中间隔 <input class="inp" id="kVal" type="number" min="0" value="1"> 人</span>
   <button onclick="calcTwoSideGap()">计算 + 画图</button>
 </div>
 
@@ -403,37 +403,23 @@ function calcCarriage() {
   drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
 
-// 排队：A 前序 + B 后序 + 中间隔 k 人（两种情况）
+// 排队：A 前序 + B 后序 + 中间隔 k 人（标准题型：A 在 B 前面）
 function calcTwoSideGap() {
   const m = num('mVal'), n = num('nVal'), k = num('kVal');
   if (!isPos(m) || !isPos(n) || !isNonNeg(k)) {
-    setResult('请填全正整数位次，间隔可以是 0');
+    setResult('请填全正整数位次，“中间隔几人”可以填 0');
     return;
   }
-  const case1 = m + k + n;          // A 在 B 前面
-  const case2 = m + n - k - 2;      // B 在 A 前面
-  // B 在 A 前面要成立：B 的位置 = m−k−1 ≥ 1，且总人数要装得下 A（即 n ≥ k+2）
-  const case2Ok = m - k - 1 >= 1 && n >= k + 2;
-
-  let main, formula;
-  if (case2Ok) {
-    main = `两种排法都成立：① A 在 B 前面，一共 ${case1} 人；② B 在 A 前面，一共 ${case2} 人`;
-    formula = `① ${m} + ${k} + ${n} = ${case1}　② ${m} + ${n} − ${k} − 2 = ${case2}`;
-  } else {
-    const reason = m - k - 1 < 1
-      ? `A 在第 ${m} 位太靠前，B 排到 A 前面后位置不够`
-      : `B 从后面数第 ${n} 位，后面只有 ${n - 1} 人，不足 ${k + 2} 人`;
-    main = `只有一种排法：A 在 B 前面，一共 ${case1} 人`;
-    formula = `${m} + ${k} + ${n} = ${case1}（${reason}）`;
-  }
-  setResult(main, formula);
-
-  // 画出第一种（A 在前）的排法
-  const marks = {};
-  marks[m] = 'xiaoming';
+  // 前段：A 及 A 前面的 m 人；中段：中间隔的 k 人；后段：B 及 B 后面的 n 人
+  const total = m + k + n;
+  setResult(
+    `A 从前面数第 ${m}，B 从后面数第 ${n}，中间隔 ${k} 人，队伍一共 ${total} 人`,
+    `总人数 = ${m}（A 及前面的人） + ${k}（中间的人） + ${n}（B 及后面的人） = ${total}`
+  );
+  const marks = { [m]: 'xiaoming' };
   marks[m + k + 1] = 'gang';
   for (let i = m + 1; i < m + k + 1; i++) marks[i] = 'between';
-  drawItems(buildItems(1, case1, marks, { [m]: 'A', [m + k + 1]: 'B' }));
+  drawItems(buildItems(1, total, marks, { [m]: 'A', [m + k + 1]: 'B' }));
 }
 
 // 自由模式：自定义名字与位次
