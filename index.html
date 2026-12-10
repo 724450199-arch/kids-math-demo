@@ -28,6 +28,16 @@
   .item.between{background:#fff3bf;}
   .item.more{width:auto;padding:0 14px;border-radius:28px;background:#fff;border:1px dashed #bbb;color:#999;font-size:14px;}
 
+  /* 模式切换 / 练习模式 */
+  .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .tabs button{background:#eef1f4;color:#444;padding:9px 18px;font-weight:bold;}
+  .tabs button.active{background:#07c160;color:#fff;}
+  .q-card{background:#f6f8fa;border:1px solid #e6e8eb;border-radius:10px;padding:14px 16px;font-size:18px;line-height:1.65;margin-bottom:14px;}
+  .q-score{font-size:15px;color:#888;margin-top:10px;}
+  .ghost{background:#fff;color:#07c160;border:1px solid #07c160;}
+  .result.ok{color:#07c160;}
+  .result.err{color:#e03131;}
+
   /* 平板 / 手机竖屏：两列题型按钮、按钮整行、圆圈略小 */
   @media (max-width: 700px){
     body{padding:12px;}
@@ -45,6 +55,12 @@
 <body>
 <div class="title">小学计数应用题演示器</div>
 
+<div class="tabs">
+  <button id="tabTeach" class="active" onclick="setMode('teach')">讲解模式</button>
+  <button id="tabPractice" onclick="setMode('practice')">练习模式</button>
+</div>
+
+<div id="teachWrap">
 <div class="radio-wrap">
   <label><input type="radio" name="type" value="middle" checked>排队：两人中间人数</label>
   <label><input type="radio" name="type" value="totalAB">排队：前第几+后第几求总数</label>
@@ -113,6 +129,18 @@
   <span>从前第 <input class="inp" id="pos2" type="number" min="1" value="6"></span>
   <button onclick="calcFree()">计算 + 画图</button>
 </div>
+</div><!-- /teachWrap -->
+
+<div id="practiceWrap" style="display:none;">
+  <div class="q-card" id="qText">点「换一题」开始练习</div>
+  <div class="input-row">
+    <span>我的答案：<input class="inp" id="pAns" type="number" inputmode="numeric" placeholder="?"></span>
+    <button onclick="checkPractice()">检查</button>
+    <button class="ghost" onclick="revealPractice()">看答案</button>
+    <button class="ghost" onclick="newPractice()">换一题</button>
+  </div>
+  <div class="q-score" id="qScore"></div>
+</div>
 
 <div class="result" id="result"></div>
 <div class="queue-box" id="box"></div>
@@ -166,8 +194,9 @@ const isInt = v => Number.isInteger(v);
 const isPos = v => isInt(v) && v >= 1;
 const isNonNeg = v => isInt(v) && v >= 0;
 
-function setResult(main, formula) {
+function setResult(main, formula, tone) {
   const box = document.getElementById('result');
+  box.className = 'result' + (tone ? ' ' + tone : '');
   box.innerHTML = '';
   const d1 = document.createElement('div');
   d1.textContent = main;
@@ -401,6 +430,149 @@ function calcFree() {
   drawItems(items);
 }
 
+/* ---------- 模式切换 ---------- */
+
+let mode = 'teach';
+
+function setMode(m) {
+  mode = m;
+  const teach = m === 'teach';
+  document.getElementById('teachWrap').style.display = teach ? 'block' : 'none';
+  document.getElementById('practiceWrap').style.display = teach ? 'none' : 'block';
+  document.getElementById('tabTeach').classList.toggle('active', teach);
+  document.getElementById('tabPractice').classList.toggle('active', !teach);
+  document.getElementById('box').innerHTML = '';
+  if (teach) {
+    runners[currentType]();
+  } else if (!prac) {
+    newPractice();
+  } else {
+    document.getElementById('qText').textContent = prac.q;
+    setResult('');
+  }
+}
+
+/* ---------- 练习模式（随机出题 + 判对错） ---------- */
+
+const NAMES = ['小明', '小红', '小刚', '小丽', '小华', '小美'];
+let prac = null, streak = 0, answered = false;
+
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function pickName(except) {
+  let n;
+  do { n = NAMES[Math.floor(Math.random() * NAMES.length)]; } while (n === except);
+  return n;
+}
+
+function makeQuestion() {
+  const n1 = pickName();
+  const n2 = pickName(n1);
+  const type = rnd(1, 9);
+  let q, ans, formula, marks, endPos, unit;
+
+  if (type === 1) {
+    const a = rnd(1, 7), b = a + rnd(1, 7);
+    q = `${n1}和${n2}排队，${n1}排第${a}个，${n2}排第${b}个。${n1}和${n2}中间有几个人？`;
+    ans = b - a - 1; unit = '人';
+    formula = `${b} − ${a} − 1 = ${ans}（人）`;
+    marks = marksBetween(a, b, 'xiaoming', 'gang'); endPos = b;
+  } else if (type === 2) {
+    const f = rnd(2, 9), ba = rnd(2, 9);
+    q = `小朋友们排队，${n1}从前面数是第${f}个，从后面数是第${ba}个。这一队一共有多少人？`;
+    ans = f + ba - 1; unit = '人';
+    formula = `${f} + ${ba} − 1 = ${ans}（人，“自己”数了两次要减 1）`;
+    marks = { [f]: 'xiaoming' }; endPos = ans;
+  } else if (type === 3) {
+    const pre = rnd(1, 8), post = rnd(1, 8);
+    q = `${n1}排队，他前面有${pre}人，后面有${post}人。这一队一共有多少人？`;
+    ans = pre + post + 1; unit = '人';
+    formula = `${pre} + 1 + ${post} = ${ans}（人，别忘了加自己）`;
+    marks = { [pre + 1]: 'xiaoming' };
+    for (let i = 1; i <= ans; i++) if (i !== pre + 1) marks[i] = 'between';
+    endPos = ans;
+  } else if (type === 4) {
+    const s = rnd(1, 15), e = s + rnd(1, 9);
+    q = `${n1}读书，从第${s}页读到第${e}页。他一共读了多少页？`;
+    ans = e - s + 1; unit = '页';
+    formula = `${e} − ${s} + 1 = ${ans}（页，两头的页都要算）`;
+    marks = marksBetween(s, e, 'start', 'end'); endPos = e;
+  } else if (type === 5) {
+    const s = rnd(1, 10), e = s + rnd(1, 8);
+    q = `${n1}上楼，从第${s}级台阶走到第${e}级台阶。他一共要走多少步？`;
+    ans = e - s; unit = '步';
+    formula = `${e} − ${s} = ${ans}（步，走的是“间隔”，不是台阶编号个数）`;
+    marks = marksBetween(s, e, 'start', 'end'); endPos = e;
+  } else if (type === 6) {
+    const lo = rnd(1, 8), hi = lo + rnd(1, 8);
+    q = `${n1}家住${lo}楼，${n2}家住${hi}楼。他们两家中间隔了几层楼？`;
+    ans = hi - lo - 1; unit = '层';
+    formula = `${hi} − ${lo} − 1 = ${ans}（层）`;
+    marks = marksBetween(lo, hi, 'xiaoming', 'gang'); endPos = hi;
+  } else if (type === 7) {
+    const s = rnd(1, 8), e = s + rnd(1, 6);
+    q = `${n1}坐火车，从第${s}节车厢走到第${e}节车厢。他一共经过了几节车厢？`;
+    ans = e - s + 1; unit = '节';
+    formula = `${e} − ${s} + 1 = ${ans}（节）`;
+    marks = marksBetween(s, e, 'start', 'end'); endPos = e;
+  } else {
+    const m = rnd(2, 8), n = rnd(2, 8), k = rnd(0, 3);
+    q = `排队时，${n1}从前面数是第${m}个，${n2}从后面数是第${n}个，两人中间隔着${k}个人。这一队一共有多少人？`;
+    ans = m + k + n; unit = '人';
+    formula = `${m} + ${k} + ${n} = ${ans}（人）`;
+    marks = { [m]: 'xiaoming', [m + k + 1]: 'gang' };
+    for (let i = m + 1; i < m + k + 1; i++) marks[i] = 'between';
+    endPos = ans;
+  }
+
+  return { q, ans, unit, formula, marks, endPos };
+}
+
+function updateScore() {
+  document.getElementById('qScore').textContent = streak > 0 ? `连续答对 ${streak} 题` : '';
+}
+
+function newPractice() {
+  prac = makeQuestion();
+  answered = false;
+  document.getElementById('qText').textContent = prac.q;
+  document.getElementById('pAns').value = '';
+  document.getElementById('box').innerHTML = '';
+  setResult('');
+  updateScore();
+}
+
+function showPracticeDiagram() {
+  drawItems(buildItems(1, prac.endPos, prac.marks));
+}
+
+function checkPractice() {
+  if (!prac) { newPractice(); return; }
+  const raw = document.getElementById('pAns').value.trim();
+  if (raw === '') { setResult('先写上你的答案，再点「检查」', '', 'err'); return; }
+  const n = Number(raw);
+  if (!Number.isInteger(n)) { setResult('答案填整数就好', '', 'err'); return; }
+
+  if (n === prac.ans) {
+    if (!answered) streak++;
+    answered = true;
+    setResult(`答对了！一共 ${prac.ans} ${prac.unit} 🎉`, prac.formula, 'ok');
+    showPracticeDiagram();
+    updateScore();
+  } else {
+    streak = 0;
+    updateScore();
+    setResult(`你写的是 ${n}，还不对，再想想～`, '可以点「看答案」，或者先自己画一画数一数', 'err');
+    document.getElementById('box').innerHTML = '';
+  }
+}
+
+function revealPractice() {
+  if (!prac) { newPractice(); return; }
+  answered = true;
+  setResult(`正确答案：${prac.ans} ${prac.unit}`, prac.formula);
+  showPracticeDiagram();
+}
+
 /* ---------- 初始化 ---------- */
 
 // 回车即计算
@@ -408,6 +580,7 @@ document.querySelectorAll('.inp').forEach(el => {
   el.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      if (el.id === 'pAns') { checkPractice(); return; }
       const btn = panels[currentType].querySelector('button');
       if (btn) btn.click();
     }
