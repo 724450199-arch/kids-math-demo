@@ -19,6 +19,8 @@
   button:active{filter:brightness(.92);}
   .result{margin:12px 0;font-weight:bold;color:#1677ff;font-size:17px;line-height:1.55;}
   .result .formula{color:#555;font-weight:normal;font-size:15px;margin-top:4px;}
+  .q-cap{font-size:15px;font-weight:bold;color:#495057;margin:16px 0 -4px;}
+  .q-cap:empty{display:none;}
   .queue-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:flex-start;}
   .cell{display:flex;flex-direction:column;align-items:center;gap:4px;}
   .lbl{font-size:14px;font-weight:bold;line-height:18px;height:18px;color:#666;}
@@ -153,7 +155,10 @@
 </div>
 
 <div class="result" id="result"></div>
+<div class="q-cap" id="cap1"></div>
 <div class="queue-box" id="box"></div>
+<div class="q-cap" id="cap2"></div>
+<div class="queue-box" id="box2"></div>
 
 <script>
 const MAX_ITEMS = 30;
@@ -252,8 +257,8 @@ function buildItems(start, end, marks, labels) {
   return out;
 }
 
-function drawItems(items) {
-  const box = document.getElementById('box');
+function renderInto(id, items) {
+  const box = document.getElementById(id);
   box.innerHTML = '';
   items.forEach(it => {
     const cell = document.createElement('div');
@@ -280,6 +285,22 @@ function drawItems(items) {
 
     box.appendChild(cell);
   });
+}
+
+// 单张图（同时清掉第二张图和两个小标题）
+function drawItems(items) {
+  document.getElementById('cap1').textContent = '';
+  document.getElementById('cap2').textContent = '';
+  document.getElementById('box2').innerHTML = '';
+  renderInto('box', items);
+}
+
+// 两张图并排（用于“两种排法”这类题）
+function drawTwo(cap1, items1, cap2, items2) {
+  document.getElementById('cap1').textContent = cap1;
+  document.getElementById('cap2').textContent = cap2;
+  renderInto('box', items1);
+  renderInto('box2', items2);
 }
 
 // 两端 + 中间都标色：lo/hi 为两个特殊位置
@@ -403,23 +424,44 @@ function calcCarriage() {
   drawItems(buildItems(1, e, marksBetween(s, e, 'start', 'end'), { [s]: '起', [e]: '终' }));
 }
 
-// 排队：A 前序 + B 后序 + 中间隔 k 人（标准题型：A 在 B 前面）
+// 排队：A 前序 + B 后序 + 中间隔 k 人（两种排法都给）
 function calcTwoSideGap() {
   const m = num('mVal'), n = num('nVal'), k = num('kVal');
   if (!isPos(m) || !isPos(n) || !isNonNeg(k)) {
     setResult('请填全正整数位次，“中间隔几人”可以填 0');
     return;
   }
-  // 前段：A 及 A 前面的 m 人；中段：中间隔的 k 人；后段：B 及 B 后面的 n 人
-  const total = m + k + n;
-  setResult(
-    `A 从前面数第 ${m}，B 从后面数第 ${n}，中间隔 ${k} 人，队伍一共 ${total} 人`,
-    `总人数 = ${m}（A 及前面的人） + ${k}（中间的人） + ${n}（B 及后面的人） = ${total}`
-  );
-  const marks = { [m]: 'xiaoming' };
-  marks[m + k + 1] = 'gang';
-  for (let i = m + 1; i < m + k + 1; i++) marks[i] = 'between';
-  drawItems(buildItems(1, total, marks, { [m]: 'A', [m + k + 1]: 'B' }));
+
+  // ① A 在 B 前面：前段 m 人（含 A）+ 中间 k 人 + 后段 n 人（含 B）
+  const total1 = m + k + n;
+  // ② B 在 A 前面：B 的位置 = m − k − 1，A 仍在第 m 位，B 后面 n 人
+  const total2 = m + n - k - 2;
+  const case2Ok = m - k - 1 >= 1 && n >= k + 2;
+
+  const marks1 = { [m]: 'xiaoming', [m + k + 1]: 'gang' };
+  for (let i = m + 1; i < m + k + 1; i++) marks1[i] = 'between';
+  const items1 = buildItems(1, total1, marks1, { [m]: 'A', [m + k + 1]: 'B' });
+
+  if (case2Ok) {
+    setResult(
+      `两种排法都成立：① A 在 B 前面一共 ${total1} 人；② B 在 A 前面一共 ${total2} 人`,
+      `① ${m} + ${k} + ${n} = ${total1}　② ${m} + ${n} − ${k} − 2 = ${total2}`
+    );
+    const bPos = m - k - 1;
+    const marks2 = { [bPos]: 'gang', [m]: 'xiaoming' };
+    for (let i = bPos + 1; i < m; i++) marks2[i] = 'between';
+    const items2 = buildItems(1, total2, marks2, { [bPos]: 'B', [m]: 'A' });
+    drawTwo(`① A 在 B 前面：一共 ${total1} 人`, items1, `② B 在 A 前面：一共 ${total2} 人`, items2);
+  } else {
+    const reason = m - k - 1 < 1
+      ? `A 在第 ${m} 位太靠前，B 排不到 A 前面还隔 ${k} 人`
+      : `B 从后面数第 ${n} 位，后面只有 ${n - 1} 人，排到 A 前面就装不下了`;
+    setResult(
+      `只有一种排法：A 在 B 前面，一共 ${total1} 人`,
+      `${m} + ${k} + ${n} = ${total1}（${reason}）`
+    );
+    drawTwo(`A 在 B 前面：一共 ${total1} 人`, items1, '', []);
+  }
 }
 
 // 自由模式：自定义名字与位次
@@ -531,7 +573,10 @@ function makeQuestion() {
     formula = `${e} − ${s} + 1 = ${ans}（节）`;
     marks = marksBetween(s, e, 'start', 'end'); labels = { [s]: '起', [e]: '终' }; endPos = e;
   } else {
-    const m = rnd(2, 8), n = rnd(2, 8), k = rnd(0, 3);
+    // 练习模式固定成“只有一种排法”的题，答案唯一，避免判错
+    const k = rnd(0, 2);
+    const m = k + 2 + rnd(0, 6);
+    const n = rnd(1, k + 1);
     q = `排队时，${n1}从前面数是第${m}个，${n2}从后面数是第${n}个，两人中间隔着${k}个人。这一队一共有多少人？`;
     ans = m + k + n; unit = '人';
     formula = `${m} + ${k} + ${n} = ${ans}（人）`;
