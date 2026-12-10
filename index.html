@@ -35,6 +35,7 @@
   .item.more{width:auto;padding:0 14px;border-radius:28px;background:#fff;border:1px dashed #bbb;color:#999;font-size:14px;}
 
   /* 模式切换 / 练习模式 */
+  .divider{border:none;border-top:1px solid #dfe3e6;margin:2px 0 18px;}
   .tabs{display:flex;gap:8px;margin-bottom:16px;}
   .tabs button{background:#eef1f4;color:#444;padding:9px 18px;font-weight:bold;}
   .tabs button.active{background:#07c160;color:#fff;}
@@ -135,9 +136,12 @@
   <span>从前第 <input class="inp" id="pos2" type="number" min="1" value="6"></span>
   <button onclick="calcFree()">计算 + 画图</button>
 </div>
+
+<hr class="divider">
 </div><!-- /teachWrap -->
 
 <div id="practiceWrap" style="display:none;">
+  <hr class="divider">
   <div class="q-card" id="qText">点「换一题」开始练习</div>
   <div class="input-row">
     <span>我的答案：<input class="inp" id="pAns" type="number" inputmode="numeric" placeholder="?"></span>
